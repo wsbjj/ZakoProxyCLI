@@ -60,7 +60,6 @@ ENV DATA_DIR=/data \
     BIND_ADDR=0.0.0.0:1990 \
     RUST_LOG=zakoai_proxy=info
 USER 10001:10001
-VOLUME ["/data"]
 EXPOSE 1990
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD curl --fail --silent --show-error http://127.0.0.1:1990/health || exit 1

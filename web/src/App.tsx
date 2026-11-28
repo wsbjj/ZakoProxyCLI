@@ -29,9 +29,7 @@ import { ResourceCache } from "./resourceCache";
 import { Resources, Loading, keyListPath } from "./resources";
 import { Button, ErrorBox, Field, IconButton, Toast } from "./components";
 import { Dashboard } from "./Dashboard";
-import { PromoBanner } from "./PromoBanner";
 import { Mascot } from "./Mascot";
-import { useUpdateCheck } from "./useUpdateCheck";
 import { version } from "../package.json";
 
 const loadManagement = () => import("./Management");
@@ -178,7 +176,6 @@ function Authentication({
   }
   return (
     <div className="auth-shell">
-      <PromoBanner />
       <header>
         <Brand />
         <span className="auth-label">
@@ -282,8 +279,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const [updateFocusRequest, setUpdateFocusRequest] = useState(0);
-  const updateCheck = useUpdateCheck(!!session);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
     null,
   );
@@ -345,7 +340,6 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("zako-page", page);
     setMobileNav(false);
-    if (page !== "settings") setUpdateFocusRequest(0);
   }, [page]);
   useEffect(() => {
     if (!mobileNav) return;
@@ -384,7 +378,6 @@ export default function App() {
   if (loading)
     return (
       <div className="startup-shell">
-        <PromoBanner />
         <div className="full-loading">
           <Brand />
           <LoaderCircle className="spin" size={23} />
@@ -395,7 +388,6 @@ export default function App() {
   if (error)
     return (
       <div className="startup-shell">
-        <PromoBanner />
         <div className="full-loading">
           <Brand />
           <ErrorBox message={error} />
@@ -478,7 +470,6 @@ export default function App() {
         </div>
       </aside>
       <div className={`workspace${page === "playground" ? " playground-workspace" : ""}`}>
-        <PromoBanner />
         <header className="topbar">
           <div className="breadcrumb">
             <IconButton
@@ -491,21 +482,6 @@ export default function App() {
             <span className="breadcrumb-workspace">工作空间</span>
             <ChevronRight size={14} className="breadcrumb-chevron" />
             <span>{activePage.label}</span>
-            {updateCheck.status?.update_available && (
-              <button
-                type="button"
-                className="update-available-badge"
-                title={`发现新版本 ${updateCheck.status.latest?.tag || ""}，前往系统更新`}
-                aria-label="有新版本，前往系统设置更新"
-                onClick={() => {
-                  void navigate("settings");
-                  setUpdateFocusRequest((value) => value + 1);
-                }}
-              >
-                <span className="update-available-dot" aria-hidden="true" />
-                有新版本
-              </button>
-            )}
           </div>
           <div className="topbar-actions">
             <span className="live-state">
@@ -540,7 +516,7 @@ export default function App() {
                   {page === "keys" && <KeysPage notify={notify} />}
                   {page === "providers" && <ProvidersPage notify={notify} />}
                   {page === "logs" && <RequestLogs notify={notify} />}
-                  {page === "settings" && <SettingsPage username={session.username} notify={notify} updateCheck={updateCheck} updateFocusRequest={updateFocusRequest} />}
+                  {page === "settings" && <SettingsPage username={session.username} notify={notify} />}
                 </Suspense>
               </PageBoundary>
             </Resources.Provider>

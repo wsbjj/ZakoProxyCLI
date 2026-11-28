@@ -395,13 +395,11 @@ fn build(s: &Shared, input: Input, existing: Option<&Provider>) -> Result<Provid
 pub async fn list(State(s): State<Shared>, h: HeaderMap) -> ApiResult<Value> {
     auth(&s, &h)?;
     let config = s.store.config()?;
-    let official = config
-        .providers
-        .iter()
-        .find(|p| is_official(&p.id))
-        .cloned()
-        .unwrap_or_else(official_provider);
-    let mut providers = vec![public(&official)];
+    // Railway 部署：不再注入未保存的官方预设，只列出用户真正创建过的服务商。
+    let mut providers = Vec::new();
+    if let Some(official) = config.providers.iter().find(|p| is_official(&p.id)) {
+        providers.push(public(official));
+    }
     providers.extend(
         config
             .providers

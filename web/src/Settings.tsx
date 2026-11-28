@@ -23,15 +23,14 @@ import {
 } from "./components";
 import type { Notice } from "./components";
 import { useResource, useResources, ResourceStatus } from "./resources";
-import { SystemUpdates } from "./SystemUpdates";
-import type { UpdateCheck } from "./useUpdateCheck";
+import { version } from "../package.json";
 
-type SettingsProps = { username: string; notify: Notice; updateCheck: UpdateCheck; updateFocusRequest: number };
+type SettingsProps = { username: string; notify: Notice };
 export function SettingsPage(props: SettingsProps) {
   const query = useResource<Settings>("/settings");
   return <><ResourceStatus label="系统设置" queries={[query]} />{query.data && <SettingsForm {...props} settings={query.data} />}</>;
 }
-function SettingsForm({ settings, username, notify, updateCheck, updateFocusRequest }: SettingsProps & { settings: Settings }) {
+function SettingsForm({ settings, username, notify }: SettingsProps & { settings: Settings }) {
   const cache = useResources();
   const [form, setForm] = useState<Settings>(settings);
   const [previousSettings, setPreviousSettings] = useState(settings);
@@ -48,7 +47,6 @@ function SettingsForm({ settings, username, notify, updateCheck, updateFocusRequ
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordError, setPasswordError] = useState("");
-  const [currentVersion, setCurrentVersion] = useState("");
   const changes =
     JSON.stringify({
       ...form,
@@ -428,15 +426,9 @@ function SettingsForm({ settings, username, notify, updateCheck, updateFocusRequ
           <span>部署模式</span>
           <strong className="deployment-label">独立部署</strong>
           <span>版本</span>
-          <code>{currentVersion || "读取中…"}</code>
+          <code>{version}</code>
         </aside>
       </div>
-      <SystemUpdates
-        notify={notify}
-        onVersion={setCurrentVersion}
-        updateCheck={updateCheck}
-        focusRequest={updateFocusRequest}
-      />
       <section className="settings-section password-section">
         <div className="settings-section-heading">
           <span className="settings-icon">

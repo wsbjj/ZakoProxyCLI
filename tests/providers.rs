@@ -28,34 +28,13 @@ const OFFICIAL_URL: &str = "https://www.zayuapi.com";
 const OFFICIAL_CERTIFICATE: &[u8] = include_bytes!("fixtures/official-provider/cert.der");
 
 #[tokio::test]
-async fn official_provider_is_pinned_editable_and_requires_login_for_keys() {
+async fn default_provider_list_omits_unsaved_official_preset() {
     let (_dir, state) = fixture();
     let cookie = setup(&state).await;
     let official_id = "official-zayuai";
     let (status, initial, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(initial[0]["id"], official_id);
-    assert_eq!(initial[0]["name"], "杂鱼AI");
-    assert_eq!(initial[0]["base_url"], "https://www.zayuapi.com");
-    assert_eq!(initial[0]["kind"], "sub2api");
-    assert_eq!(initial[0]["auth_mode"], "password");
-    for flag in ["official", "is_official", "pinned"] {
-        assert_eq!(initial[0][flag], true);
-    }
-    assert_eq!(initial[0]["readonly"], false);
-    assert_eq!(initial[0]["status"], "not_authenticated");
-    for field in [
-        "balance",
-        "today_usage",
-        "total_usage",
-        "total_recharged",
-        "last_synced_at",
-    ] {
-        assert!(initial[0][field].is_null());
-    }
-    for flag in ["has_password", "has_access_token", "has_refresh_token"] {
-        assert_eq!(initial[0][flag], false);
-    }
+    assert!(initial.as_array().unwrap().is_empty());
     let (url, mock, _server) = mock_server().await;
     let mut input = form(&url, "sub2api", "token");
     input["access_token"] = json!("direct-access-secret");
@@ -64,8 +43,9 @@ async fn official_provider_is_pinned_editable_and_requires_login_for_keys() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(saved["official"], false);
     let (_, listed, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(listed[0], initial[0]);
-    assert_eq!(listed[1]["id"], saved["id"]);
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["id"], saved["id"]);
+    assert_eq!(listed[0]["official"], false);
     let (status, rejected, _) = request(
         &state,
         "DELETE",
@@ -839,8 +819,8 @@ async fn newapi_password_cookie_metrics_and_provider_crud() {
     }
     let (status, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(list.as_array().unwrap().len(), 2);
-    assert_private(&list[1]);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_private(&list[0]);
     input["password"] = json!("");
     input["name"] = json!("Edited provider");
     input["notes"] = json!("updated notes");
@@ -879,7 +859,7 @@ async fn newapi_password_cookie_metrics_and_provider_crud() {
         StatusCode::OK
     );
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list.as_array().unwrap().len(), 0);
 }
 
 #[tokio::test]
@@ -918,7 +898,7 @@ async fn newapi_system_token_test_is_authenticated_and_does_not_persist() {
     assert_metrics(&tested, 2.0, 0.5, 1.0, 3.0);
     assert_private(&tested);
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list.as_array().unwrap().len(), 0);
     let (status, created, _) = request(&state, "POST", "/api/providers", input, &cookie).await;
     assert_eq!(status, StatusCode::OK, "{created}");
     assert_eq!(created["has_access_token"], true);
@@ -1574,9 +1554,9 @@ async fn sub2api_refresh_only_rotates_encrypted_credentials_across_reopen() {
     .await;
     assert_eq!(status, StatusCode::OK);
     let (_, list, _) = request(&reopened, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list.as_array().unwrap().len(), 2);
-    assert_eq!(list[1]["id"], id);
-    assert_eq!(list[1]["name"], "Renamed without credentials");
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["id"], id);
+    assert_eq!(list[0]["name"], "Renamed without credentials");
     mock.minimum_token
         .store(mock.refreshes.load(Ordering::SeqCst) + 1, Ordering::SeqCst);
     let (status, refreshed, _) = request(
@@ -1620,7 +1600,7 @@ async fn changing_site_requires_new_credentials_and_refresh_failure_preserves_me
         "old credentials were sent to a different site"
     );
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list[1]["base_url"], url);
+    assert_eq!(list[0]["base_url"], url);
 
     mock.unavailable.store(true, Ordering::SeqCst);
     let (status, failed, _) = request(
@@ -1634,11 +1614,11 @@ async fn changing_site_requires_new_credentials_and_refresh_failure_preserves_me
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{failed}");
     assert_private(&failed);
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list[1]["status"], "error");
-    assert!(!list[1]["last_error"].as_str().unwrap().is_empty());
-    assert_eq!(list[1]["last_synced_at"], created["last_synced_at"]);
-    assert_metrics(&list[1], 2.0, 0.5, 1.0, 3.0);
-    assert_private(&list[1]);
+    assert_eq!(list[0]["status"], "error");
+    assert!(!list[0]["last_error"].as_str().unwrap().is_empty());
+    assert_eq!(list[0]["last_synced_at"], created["last_synced_at"]);
+    assert_metrics(&list[0], 2.0, 0.5, 1.0, 3.0);
+    assert_private(&list[0]);
 
     mock.unavailable.store(false, Ordering::SeqCst);
     let (status, restored, _) = request(
@@ -1666,7 +1646,7 @@ async fn newapi_http_200_authentication_failure_is_not_a_successful_test() {
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{result}");
     assert_ne!(result["ok"], true);
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list.as_array().unwrap().len(), 0);
 }
 
 #[tokio::test]
@@ -1688,8 +1668,8 @@ async fn testing_saved_credentials_keeps_rotated_tokens_when_statistics_fail() {
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{failed}");
     assert_eq!(mock.refreshes.load(Ordering::SeqCst), 1);
     let (_, list, _) = request(&state, "GET", "/api/providers", Value::Null, &cookie).await;
-    assert_metrics(&list[1], 12.5, 1.25, 7.5, 20.0);
-    assert_eq!(list[1]["last_synced_at"], created["last_synced_at"]);
+    assert_metrics(&list[0], 12.5, 1.25, 7.5, 20.0);
+    assert_eq!(list[0]["last_synced_at"], created["last_synced_at"]);
     mock.fail_stats.store(false, Ordering::SeqCst);
     mock.minimum_token.store(2, Ordering::SeqCst);
     let (status, refreshed, _) = request(
