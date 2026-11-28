@@ -46,6 +46,27 @@ python3 scripts/check-release-version.py --running
 
 默认控制台地址为 `http://localhost:1990`，首次打开时创建管理员。代理和更新器都应报告 `0.14.7`。升级前备份 `.env` 和完整数据目录 `/data`，尤其是 `master.key`；不要运行 `down -v`。源码部署需要同时构建代理和更新器，不能只替换单个镜像或 Compose 文件。
 
+## Railway 部署
+
+本仓库是 [mizaawa/ZakoProxyCLI](https://github.com/mizaawa/ZakoProxyCLI) 的 Railway 定制分支，推送到 GitHub 后由 Railway 自动构建部署。
+
+与上游的差异：
+
+- `Dockerfile` 去掉 `VOLUME ["/data"]`，数据卷由 Railway 平台挂载到 `/data`。
+- `/api/providers` 不再注入未保存的官方预设服务商，只返回实际创建过的服务商。
+- 移除 `PromoBanner` 推广横幅与 `SystemUpdates` 自更新界面（Railway 上镜像自更新会丢失容器状态，改由 Git push 触发部署）。
+- 附加 `railway.toml`（Dockerfile 构建、`/health` 健康检查、失败重试 5 次）与 `scripts/echo-upstream.py`、`scripts/verify-injection.py` 自检脚本。
+
+首次创建：
+
+```sh
+railway login
+railway link            # 选择已有项目与 zakoai-proxy 服务
+railway up              # 或直接 git push，由 repo trigger 自动部署
+```
+
+服务变量至少需要 `PORT=1990`。数据卷挂载到 `/data`，`master.key`、`zako.db` 与全部配置都在其中，重建服务前必须保留该卷。升级方式为 `git push` 到 `main` 分支，Railway 会按 `railway.toml` 重新构建；回滚用 `railway rollback` 或重新部署上一个成功的 deployment。
+
 ## 端口与配置
 
 | 项目 | 用途 |
