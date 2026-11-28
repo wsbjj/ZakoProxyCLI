@@ -132,7 +132,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_NAME: ghcr.io/mizaawa/zakoai-proxy-cli
+          IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/zakoai-proxy-cli
         shell: bash
         run: |
           set -euo pipefail
